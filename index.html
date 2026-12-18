@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SubnetFit — Bittensor Miner Hardware Score</title>
+<style>body{font-family:system-ui;max-width:760px;margin:2rem auto;padding:0 1rem;background:#0b0e14;color:#e6e6e6}
+label{display:block;margin:.6rem 0}input{width:7rem;padding:.35rem;background:#161b26;color:#fff;border:1px solid #333;border-radius:6px}
+.card{background:#131926;border:1px solid #26304a;border-radius:12px;padding:1rem;margin:.7rem 0}
+.bar{height:10px;background:#26304a;border-radius:5px}.fill{height:10px;border-radius:5px;background:#4cc38a}
+small{color:#9aa7bd}</style>
+<h1>SubnetFit</h1><p>Which Bittensor subnet miner roles does your hardware actually fit?
+Score 0–100 per workload archetype, with blockers and bottleneck. Runs fully in your browser.</p>
+<div id="form"></div><button onclick="run()">Score my hardware</button><div id="out"></div>
+<p><small>Archetype minimums are planning estimates — always verify a subnet's own miner requirements before registering a UID (registration burns TAO).</small></p>
+<script>
+const FIELDS=[["gpu_vram_gb","GPU VRAM (GB)",24],["gpu_tflops","GPU FP16 TFLOPS",80],
+["ram_gb","RAM (GB)",64],["cpu_cores","CPU cores",8],["storage_gb","Storage (GB)",4000],
+["bandwidth_mbps","Bandwidth (Mbps)",500],["uptime_pct","Uptime (%)",98]];
+const PROFILES={"inference-llm":["LLM Inference",{gpu_vram_gb:[16,48,.35],gpu_tflops:[30,150,.25],ram_gb:[32,128,.1],bandwidth_mbps:[100,1000,.15],uptime_pct:[95,99.5,.15]}],
+"training":["Training / fine-tune",{gpu_vram_gb:[40,80,.4],gpu_tflops:[150,900,.3],ram_gb:[64,256,.1],storage_gb:[1000,8000,.1],uptime_pct:[95,99.5,.1]}],
+"storage":["Storage",{storage_gb:[2000,40000,.4],bandwidth_mbps:[200,2000,.3],ram_gb:[16,64,.15],uptime_pct:[97,99.9,.15]}],
+"data-scraping":["Data / scraping",{bandwidth_mbps:[100,1000,.35],ram_gb:[16,64,.2],cpu_cores:[4,16,.2],storage_gb:[500,4000,.1],uptime_pct:[95,99.5,.15]}],
+"agent-api":["Agent / API (CPU-friendly)",{cpu_cores:[4,16,.3],ram_gb:[16,64,.25],bandwidth_mbps:[50,500,.25],uptime_pct:[95,99.5,.2]}]};
+document.getElementById('form').innerHTML=FIELDS.map(f=>
+`<label>${f[1]} <input id="${f[0]}" type="number" value="${f[2]}"></label>`).join('');
+const ds=(v,lo,hi)=>v<=0?0:v<lo?40*v/lo:v>=hi?100:40+60*(v-lo)/(hi-lo);
+function run(){const hw={};FIELDS.forEach(f=>hw[f[0]]=+document.getElementById(f[0]).value||0);
+let rows=Object.entries(PROFILES).map(([k,[label,dims]])=>{let t=0,block=[],worst=null,ws=1e9;
+for(const[n,[lo,hi,w]]of Object.entries(dims)){const s=ds(hw[n],lo,hi);t+=s*w;
+if(hw[n]<lo)block.push(`${n} ${hw[n]} < min ${lo}`);if(s<ws){ws=s;worst=n}}
+return{label,score:Math.round(t*10)/10,block,worst}}).sort((a,b)=>b.score-a.score);
+document.getElementById('out').innerHTML=rows.map(r=>`<div class="card"><b>${r.label}</b> — ${r.score}/100
+<div class="bar"><div class="fill" style="width:${r.score}%"></div></div>
+<small>Bottleneck: ${r.worst}${r.block.length?'<br>Blockers: '+r.block.join('; '):'<br>No blockers'}</small></div>`).join('');}
+run();
+</script></html>
